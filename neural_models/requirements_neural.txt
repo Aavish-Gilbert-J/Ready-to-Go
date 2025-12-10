@@ -1,0 +1,30 @@
+# Neural Network Dependencies for LayoutTransformer
+# Optimized for RTX 3050 (8GB VRAM)
+
+# Core Deep Learning
+torch>=2.0.0,<2.2.0
+torchvision>=0.15.0
+torchaudio>=2.0.0
+
+# Data Processing
+pandas>=2.0.0
+numpy>=1.24.0
+h5py>=3.8.0                  # For HDF5 format (future use)
+
+# Configuration & Logging
+pyyaml>=6.0
+tensorboard>=2.13.0          # Training visualization
+tqdm>=4.65.0                 # Progress bars
+
+# Evaluation Metrics
+scikit-learn>=1.3.0          # For R², MAE, RMSE
+scipy>=1.10.0
+
+# Mixed Precision Training
+nvidia-ml-py3>=7.352.0       # GPU monitoring
+
+# Optional (if using Weights & Biases)
+# wandb>=0.15.0
+
+# Utils
+colorama>=0.4.6              # Colored terminal output

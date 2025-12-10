@@ -1,0 +1,146 @@
+# LayoutTransformer Training Configuration
+# Optimized for RTX 3050 (8GB VRAM) - POC Phase
+
+# Training Setup
+training:
+  max_epochs: 50
+  batch_size: 8                 # Small batch for 8GB VRAM
+  gradient_accumulation_steps: 4  # Simulate batch_size=32
+  num_workers: 0                # DataLoader workers
+  pin_memory: false             # Disable on consumer GPU
+  use_amp: false
+
+# Optimizer
+optimizer:
+  type: "Adam"
+  learning_rate: 5.0e-5          # Reduced from 1e-4 for stability
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+  weight_decay: 1.0e-5          # L2 regularization
+
+# Learning Rate Schedule
+lr_scheduler:
+  type: "LinearWarmup"
+  warmup_steps: 500              # Reduced for faster warmup
+  warmup_start_lr: 1.0e-7
+  min_lr: 1.0e-6
+
+# Gradient Clipping
+gradient_clip:
+  enabled: true
+  max_norm: 0.5                 # Reduced from 1.0 for stronger clipping
+  norm_type: 2
+
+# Mixed Precision Training (FP16)
+mixed_precision:
+  enabled: true                 # CRITICAL for 8GB VRAM
+  dtype: "float16"
+  opt_level: "O1"               # Conservative mixed precision
+
+# Loss Weights
+loss_weights:
+  alpha_position: 1.0           # Position MSE
+  alpha_size: 0.5               # Size MSE
+  alpha_font: 0.0               # Disabled in POC
+  alpha_overlap: 2.0            # HIGH WEIGHT: Overlap penalty
+  alpha_boundary: 1.5           # Boundary violation penalty
+  alpha_aspect: 0.5             # Aspect ratio preservation
+
+# Training Phases
+phases:
+  # Phase 1: Quick proof-of-concept
+  phase1:
+    name: "position_pretraining"
+    epochs: 5
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.5
+      alpha_font: 0.0
+      alpha_overlap: 0.0        # Disabled in Phase 1
+      alpha_boundary: 0.0       # Disabled in Phase 1
+      alpha_aspect: 0.0
+
+  # Phase 2: Full training with constraints
+  phase2:
+    name: "full_training"
+    epochs: 30
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.5
+      alpha_font: 0.0
+      alpha_overlap: 2.0        # ENABLED
+      alpha_boundary: 1.5       # ENABLED
+      alpha_aspect: 0.5
+
+  # Phase 3: Fine-tuning (optional)
+  phase3:
+    name: "fine_tuning"
+    epochs: 10
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.5
+      alpha_font: 0.0
+      alpha_overlap: 3.0        # Increased weight
+      alpha_boundary: 2.0
+      alpha_aspect: 0.5
+
+# Data Split
+data:
+  train_split: 0.80
+  val_split: 0.10
+  test_split: 0.10
+  random_seed: 42
+  shuffle: true
+
+# Data Augmentation (Disabled - Real data only per user request)
+augmentation:
+  enabled: false
+
+# Early Stopping
+early_stopping:
+  enabled: true
+  patience: 5                   # Stop if no improvement for 5 epochs
+  monitor: "val_loss"
+  min_delta: 0.001
+  mode: "min"
+
+# Checkpointing
+checkpointing:
+  save_dir: "../checkpoints"
+  save_every_n_epochs: 1
+  save_best_only: true
+  monitor: "val_r2"
+  mode: "max"
+
+# Logging
+logging:
+  log_dir: "../logs"
+  log_every_n_steps: 100
+  log_gradients: false          # Disable to save memory
+  log_weights: false
+  tensorboard: true
+  wandb:
+    enabled: false              # Can enable for experiment tracking
+    project: "layout_transformer"
+    entity: null
+
+# Evaluation
+evaluation:
+  eval_every_n_epochs: 1
+  compute_overlap_rate: true
+  compute_boundary_violations: true
+  compute_r2: true
+  compute_mae: true
+  compute_rmse: true
+
+# Hardware Monitoring
+monitoring:
+  log_gpu_memory: true
+  log_gpu_utilization: true
+  memory_threshold_gb: 7.5      # Alert if VRAM > 7.5GB
+
+# Reproducibility
+reproducibility:
+  seed: 42
+  deterministic: false          # Set true for reproducibility (slower)
+  benchmark: true               # cuDNN benchmark for speed

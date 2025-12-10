@@ -1,0 +1,9 @@
+INFO:__main__:Using device: cuda
+INFO:__main__:  GPU: NVIDIA GeForce RTX 3050 Laptop GPU
+INFO:__main__:  VRAM: 4.0 GB
+Traceback (most recent call last):
+  File "C:\Users\EKCS215\Desktop\Ready to Go\neural_models\training\train.py", line 416, in <module>
+    main()
+  File "C:\Users\EKCS215\Desktop\Ready to Go\neural_models\training\train.py", line 387, in main
+    n_element_types=len(model_config['element_types']),
+KeyError: 'element_types'

@@ -1,0 +1,22 @@
+# Production Requirements for Template Adaptation Models
+# XGBoost v1.0.0 - December 4, 2025
+
+# Core ML Framework
+xgboost>=3.1.0
+
+# Numerical Computing
+numpy>=1.20.0
+pandas>=1.3.0
+
+# Machine Learning Utilities
+scikit-learn>=1.0.0
+
+# Optional: Web Framework (if deploying as API)
+# flask>=2.0.0
+# gunicorn>=20.1.0
+
+# Optional: Monitoring & Logging
+# prometheus-client>=0.12.0
+
+# Optional: Model Explainability
+# shap>=0.40.0

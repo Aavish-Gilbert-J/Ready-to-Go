@@ -1,0 +1,63 @@
+# LayoutTransformer Model Configuration
+# Optimized for RTX 3050 (8GB VRAM)
+
+# Model Architecture
+model:
+  name: "LayoutTransformer"
+  d_model: 256                  # Hidden size (reduced from 512 for 8GB VRAM)
+  n_heads: 8                    # Attention heads
+  n_encoder_layers: 4           # Encoder depth (reduced from 6)
+  n_decoder_layers: 4           # Decoder depth (reduced from 6)
+  d_ff: 1024                    # Feed-forward hidden dim (reduced from 2048)
+  dropout: 0.1                  # Dropout rate
+  max_seq_length: 20            # Max elements per layout (dataset max: 17)
+
+# Embeddings
+embeddings:
+  type_embedding_dim: 64        # Element type embedding (reduced from 128)
+  position_embedding_dim: 64    # Position embedding (reduced from 128)
+  typography_embedding_dim: 16  # Typography embedding (reduced from 32)
+  metadata_embedding_dim: 16    # Metadata embedding (reduced from 32)
+
+# Element Types
+element_types:
+  - container
+  - text
+  - image
+  - shape
+  - button
+
+# Output Heads
+output_heads:
+  predict_position: true        # Predict x, y coordinates
+  predict_size: true            # Predict width, height
+  predict_font_size: false      # Disable font size prediction in POC
+
+# Container Features
+container_features:
+  - source_width
+  - source_height
+  - source_aspect_ratio
+  - target_width
+  - target_height
+  - target_aspect_ratio
+  - scale_x
+  - scale_y
+  - aspect_change
+
+# Spatial Relationships
+spatial_features:
+  enable_pairwise_distances: true
+  enable_alignment_flags: true
+  enable_overlap_detection: true
+  max_distance_norm: 1000.0     # Normalize distances to [0,1]
+
+# Normalization
+normalization:
+  normalize_coordinates: true   # Normalize x,y,w,h to [0,1]
+  coordinate_range: [0, 1]
+
+# Model Checkpointing
+checkpointing:
+  gradient_checkpointing: true  # Enable for memory savings
+  checkpoint_segments: 2        # Number of segments to checkpoint

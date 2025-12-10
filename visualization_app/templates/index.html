@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Template Adaptation Visualizer - XGBoost Predictions</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/visualization.css') }}">
+</head>
+<body>
+    <div class="container-fluid mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <h1 class="mb-2">Template Adaptation Visualizer</h1>
+                <p class="text-muted">Visualize XGBoost model predictions for template size adaptation</p>
+            </div>
+        </div>
+
+        <!-- Controls Panel -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="templateSelect" class="form-label fw-bold">Select Template</label>
+                        <select id="templateSelect" class="form-select">
+                            <option value="">-- Choose a template --</option>
+                        </select>
+                        <small class="text-muted">Select from available templates</small>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="targetWidth" class="form-label fw-bold">Target Width (px)</label>
+                        <input type="number" id="targetWidth" class="form-control" value="728" min="50" max="2000">
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="targetHeight" class="form-label fw-bold">Target Height (px)</label>
+                        <input type="number" id="targetHeight" class="form-control" value="90" min="50" max="2000">
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="commonSizes" class="form-label fw-bold">Common Sizes</label>
+                        <select id="commonSizes" class="form-select">
+                            <option value="">Custom</option>
+                            <option value="300,250">Medium Rectangle (300x250)</option>
+                            <option value="728,90" selected>Leaderboard (728x90)</option>
+                            <option value="160,600">Wide Skyscraper (160x600)</option>
+                            <option value="970,250">Billboard (970x250)</option>
+                            <option value="320,100">Large Mobile (320x100)</option>
+                            <option value="300,600">Half Page (300x600)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button id="predictBtn" class="btn btn-primary w-100">
+                            <span id="btnIcon">🎯</span> Predict & Visualize
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Template Info Alert -->
+        <div id="templateInfo" class="alert alert-info d-none"></div>
+
+        <!-- Canvas Panels -->
+        <div class="row">
+            <!-- Source Template -->
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Source Template</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="canvas-container">
+                            <canvas id="sourceCanvas" width="800" height="600"></canvas>
+                        </div>
+                        <div id="sourceInfo" class="mt-2 small text-muted"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Target Template (Predicted) -->
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Target Template (XGBoost Predicted)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="canvas-container">
+                            <canvas id="targetCanvas" width="800" height="600"></canvas>
+                        </div>
+                        <div id="targetInfo" class="mt-2 small text-muted"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Element Type Legend</h5>
+                        <div class="d-flex flex-wrap gap-4">
+                            <div class="legend-item">
+                                <span class="legend-box" style="background: #3498db;"></span>
+                                <span>Container</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-box" style="background: #2ecc71;"></span>
+                                <span>Text</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-box" style="background: #e74c3c;"></span>
+                                <span>Image</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-box" style="background: #9b59b6;"></span>
+                                <span>Shape</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-box" style="background: #f39c12;"></span>
+                                <span>Button</span>
+                            </div>
+                            <div class="legend-item ms-5">
+                                <span style="border: 2px dashed #666; padding: 2px 10px; display: inline-block;">Dashed</span>
+                                <span>= Fallback Method</span>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <small class="text-muted">
+                                <strong>XGBoost Primary:</strong> Solid border (ML prediction) |
+                                <strong>Relative Fallback:</strong> Dashed border (missing coordinates) |
+                                <strong>Rule-Based:</strong> Dashed border (button positioning heuristic)
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="row mt-4 mb-4">
+            <div class="col-md-12 text-center">
+                <small class="text-muted">
+                    Powered by XGBoost Models (R² = 0.801) | Trained on 894,652 template adaptations
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/canvas_renderer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/prediction_handler.js') }}"></script>
+</body>
+</html>

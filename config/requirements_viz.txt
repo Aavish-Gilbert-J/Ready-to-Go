@@ -1,0 +1,5 @@
+# Additional dependencies for Template Adaptation Visualization Interface
+# Install with: pip install -r requirements_viz.txt
+
+flask>=2.3.0
+flask-cors>=4.0.0
