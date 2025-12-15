@@ -233,23 +233,14 @@ function updateSourceInfo(data, scale) {
 function updateTargetInfo(data, scale) {
     const info = document.getElementById('targetInfo');
 
-    // Count prediction methods
-    const methodCounts = {
-        xgboost_primary: 0,
-        relative_fallback: 0,
-        rule_based: 0
-    };
-
-    data.predictions.forEach(pred => {
-        methodCounts[pred.method] = (methodCounts[pred.method] || 0) + 1;
-    });
+    // Count neural model predictions
+    const neuralCount = data.predictions.filter(p => p.method === 'neural_transformer').length;
 
     info.innerHTML = `
         <strong>Dimensions:</strong> ${data.target_template.width}×${data.target_template.height}px |
         <strong>Orientation:</strong> ${data.target_template.orientation} |
         <strong>Scale:</strong> ${(scale * 100).toFixed(0)}%<br>
         <strong>Predictions:</strong> ${data.predictions.length} elements |
-        <strong>XGBoost:</strong> ${methodCounts.xgboost_primary} |
-        <strong>Fallback:</strong> ${methodCounts.relative_fallback + methodCounts.rule_based}
+        <strong>Model:</strong> Neural LayoutTransformer
     `;
 }

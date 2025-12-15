@@ -3,9 +3,9 @@
 
 # Training Setup
 training:
-  max_epochs: 50
-  batch_size: 8                 # Small batch for 8GB VRAM
-  gradient_accumulation_steps: 4  # Simulate batch_size=32
+  max_epochs: 60                # Increased for better convergence
+  batch_size: 16                # Increased from 8 (user approved)
+  gradient_accumulation_steps: 2  # Reduced from 4 (effective batch still 32)
   num_workers: 0                # DataLoader workers
   pin_memory: false             # Disable on consumer GPU
   use_amp: false
@@ -13,7 +13,7 @@ training:
 # Optimizer
 optimizer:
   type: "Adam"
-  learning_rate: 5.0e-5          # Reduced from 1e-4 for stability
+  learning_rate: 2.5e-5          # Further reduced for more stable training
   betas: [0.9, 0.999]
   eps: 1.0e-8
   weight_decay: 1.0e-5          # L2 regularization
@@ -21,14 +21,14 @@ optimizer:
 # Learning Rate Schedule
 lr_scheduler:
   type: "LinearWarmup"
-  warmup_steps: 500              # Reduced for faster warmup
+  warmup_steps: 1000             # Increased from 500 for smoother warmup
   warmup_start_lr: 1.0e-7
   min_lr: 1.0e-6
 
 # Gradient Clipping
 gradient_clip:
   enabled: true
-  max_norm: 0.5                 # Reduced from 1.0 for stronger clipping
+  max_norm: 0.3                 # Further reduced for better stability
   norm_type: 2
 
 # Mixed Precision Training (FP16)
@@ -48,28 +48,28 @@ loss_weights:
 
 # Training Phases
 phases:
-  # Phase 1: Quick proof-of-concept
+  # Phase 1: Basic learning WITH overlap penalty (CRITICAL: enable from start!)
   phase1:
-    name: "position_pretraining"
-    epochs: 5
+    name: "position_learning_with_constraints"
+    epochs: 10                  # Increased from 5
     loss_weights:
       alpha_position: 1.0
       alpha_size: 0.5
       alpha_font: 0.0
-      alpha_overlap: 0.0        # Disabled in Phase 1
-      alpha_boundary: 0.0       # Disabled in Phase 1
-      alpha_aspect: 0.0
+      alpha_overlap: 1.0        # ENABLED from epoch 1 (was 0.0!)
+      alpha_boundary: 0.5       # ENABLED from epoch 1 (was 0.0!)
+      alpha_aspect: 0.3
 
-  # Phase 2: Full training with constraints
+  # Phase 2: Full training with stronger constraints
   phase2:
     name: "full_training"
-    epochs: 30
+    epochs: 50                  # Increased from 30
     loss_weights:
       alpha_position: 1.0
-      alpha_size: 0.5
+      alpha_size: 0.8           # Increased from 0.5 for better size prediction
       alpha_font: 0.0
-      alpha_overlap: 2.0        # ENABLED
-      alpha_boundary: 1.5       # ENABLED
+      alpha_overlap: 4.0        # DOUBLED from 2.0 - much stronger penalty!
+      alpha_boundary: 2.0       # Increased from 1.5
       alpha_aspect: 0.5
 
   # Phase 3: Fine-tuning (optional)
@@ -99,9 +99,9 @@ augmentation:
 # Early Stopping
 early_stopping:
   enabled: true
-  patience: 5                   # Stop if no improvement for 5 epochs
+  patience: 8                   # Increased from 5 for more patience
   monitor: "val_loss"
-  min_delta: 0.001
+  min_delta: 0.0005             # Reduced from 0.001 for finer detection
   mode: "min"
 
 # Checkpointing

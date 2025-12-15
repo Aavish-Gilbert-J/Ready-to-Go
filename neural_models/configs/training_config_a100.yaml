@@ -1,0 +1,145 @@
+# LayoutTransformer Training Configuration
+# Optimized for Google Colab A100 GPU (40-80GB VRAM)
+
+# Training Setup
+training:
+  max_epochs: 60                # Keep 60 epochs
+  batch_size: 64                # Increased from 16 (4x larger!)
+  gradient_accumulation_steps: 1  # DISABLED - not needed with large batch
+  num_workers: 4                # Increased from 0 for Colab
+  pin_memory: true              # ENABLED for faster data transfer to GPU
+  use_amp: false                # Can disable with A100 (has Tensor Cores)
+
+# Optimizer
+optimizer:
+  type: "Adam"
+  learning_rate: 5.0e-5          # Increased from 2.5e-5 (scale with batch size)
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+  weight_decay: 1.0e-5
+
+# Learning Rate Schedule
+lr_scheduler:
+  type: "LinearWarmup"
+  warmup_steps: 1000
+  warmup_start_lr: 1.0e-7
+  min_lr: 1.0e-6
+
+# Gradient Clipping
+gradient_clip:
+  enabled: true
+  max_norm: 1.0                 # Increased from 0.3 (less aggressive clipping)
+  norm_type: 2
+
+# Mixed Precision Training (BF16 for A100)
+mixed_precision:
+  enabled: true
+  dtype: "bfloat16"             # Use BF16 instead of FP16 (A100 optimized)
+  opt_level: "O1"
+
+# Loss Weights
+loss_weights:
+  alpha_position: 1.0
+  alpha_size: 0.5
+  alpha_overlap: 2.0
+  alpha_boundary: 1.5
+  alpha_aspect: 0.5
+
+# Training Phases
+phases:
+  # Phase 1: Position learning with constraints
+  phase1:
+    name: "position_learning_with_constraints"
+    epochs: 10
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.5
+      alpha_font: 0.0
+      alpha_overlap: 1.0
+      alpha_boundary: 0.5
+      alpha_aspect: 0.3
+
+  # Phase 2: Full training with stronger constraints
+  phase2:
+    name: "full_training"
+    epochs: 50
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.8
+      alpha_font: 0.0
+      alpha_overlap: 4.0
+      alpha_boundary: 2.0
+      alpha_aspect: 0.5
+
+  # Phase 3: Fine-tuning (optional)
+  phase3:
+    name: "fine_tuning"
+    epochs: 10
+    loss_weights:
+      alpha_position: 1.0
+      alpha_size: 0.5
+      alpha_font: 0.0
+      alpha_overlap: 3.0
+      alpha_boundary: 2.0
+      alpha_aspect: 0.5
+
+# Data Split
+data:
+  train_split: 0.80
+  val_split: 0.10
+  test_split: 0.10
+  random_seed: 42
+  shuffle: true
+
+# Data Augmentation
+augmentation:
+  enabled: false
+
+# Early Stopping
+early_stopping:
+  enabled: true
+  patience: 8
+  monitor: "val_loss"
+  min_delta: 0.0005
+  mode: "min"
+
+# Checkpointing
+checkpointing:
+  save_dir: "/content/drive/MyDrive/layout_transformer/checkpoints"  # Google Drive
+  save_every_n_epochs: 5       # Save less frequently
+  save_best_only: true
+  monitor: "val_r2"
+  mode: "max"
+
+# Logging
+logging:
+  log_dir: "/content/drive/MyDrive/layout_transformer/logs"  # Google Drive
+  log_every_n_steps: 50        # Log more frequently
+  log_gradients: false
+  log_weights: false
+  tensorboard: true
+  wandb:
+    enabled: false
+    project: "layout_transformer_a100"
+    entity: null
+
+# Evaluation
+evaluation:
+  eval_every_n_epochs: 1
+  compute_overlap_rate: true
+  compute_boundary_violations: true
+  compute_r2: true
+  compute_mae: true
+  compute_rmse: true
+
+# Hardware Monitoring
+monitoring:
+  log_gpu_memory: true
+  log_gpu_utilization: true
+  memory_threshold_gb: 70.0    # A100 has 40-80GB (set to 70GB alert)
+
+# Reproducibility
+reproducibility:
+  seed: 42
+  deterministic: false
+  benchmark: true

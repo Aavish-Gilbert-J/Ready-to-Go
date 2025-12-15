@@ -1,4 +1,103 @@
-__pycache__
-venv
-.claude
-data
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.ipynb_checkpoints/
+
+# Claude
+.claude/
+
+# Machine Learning - Model Files
+*.pth
+*.pt
+*.h5
+*.ckpt
+*.pkl
+*.joblib
+
+# Machine Learning - Checkpoints & Logs
+neural_models/training/checkpoints/
+neural_models/training/logs/
+neural_models/inference/
+checkpoints/
+logs/
+runs/
+*.log
+
+# TensorBoard
+events.out.tfevents.*
+
+# Data Files (Large)
+training_data.csv
+templates_full.json
+extraction_errors.json
+layouts.json
+*.csv
+*.json
+
+# Keep specific small config JSONs (override above)
+!package.json
+!package-lock.json
+!tsconfig.json
+
+# Data directories
+data/
+*.h5
+*.hdf5
+
+# Visualizations (generated)
+visualizations/*.png
+visualizations/*.jpg
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+*.env
+
+# Temporary
+*.tmp
+*.temp
+*.bak
+*.swp

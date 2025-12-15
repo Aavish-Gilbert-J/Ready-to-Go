@@ -3,18 +3,19 @@ Flask Application for Template Adaptation Visualization
 
 Main web server providing:
 - Template selection API
-- XGBoost prediction with fallback strategies
+- Neural LayoutTransformer prediction
 - Side-by-side visualization interface
 """
 
 import sys
 from pathlib import Path
 
-# Add parent directory to path to import model_inference_pipeline
+# Add parent directory to path to import neural model
 sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / 'neural_models'))
 
 from flask import Flask, render_template, request, jsonify
-from deployment.model_inference_pipeline import TemplateAdaptationInference
+from inference.neural_inference import NeuralLayoutInference
 from data_loader import TemplateDataLoader
 from config import Config
 
@@ -28,123 +29,20 @@ app.config.from_object(Config)
 
 # Initialize global instances (one-time at startup)
 print("Initializing application...")
-print(f"Models directory: {Config.MODELS_DIR}")
+print(f"Neural model: {Config.NEURAL_MODEL_PATH}")
+print(f"Model config: {Config.MODEL_CONFIG_PATH}")
 print(f"Templates JSON: {Config.TEMPLATES_JSON}")
 
 try:
-    inference_pipeline = TemplateAdaptationInference(models_dir=str(Config.MODELS_DIR))
+    inference_pipeline = NeuralLayoutInference(
+        model_path=str(Config.NEURAL_MODEL_PATH),
+        config_path=str(Config.MODEL_CONFIG_PATH)
+    )
     data_loader = TemplateDataLoader(templates_json_path=str(Config.TEMPLATES_JSON))
     print("✓ Application initialized successfully")
 except Exception as e:
     print(f"❌ Initialization failed: {e}")
     raise
-
-
-# ============================================================================
-# FALLBACK STRATEGIES
-# ============================================================================
-
-def apply_fallbacks(predictions, elements, target_template):
-    """
-    Apply fallback strategies for missing data and edge cases.
-
-    Args:
-        predictions: Raw predictions from XGBoost models
-        elements: Original element data
-        target_template: Target template dimensions
-
-    Returns:
-        Enhanced predictions with fallback handling
-    """
-    enhanced = []
-
-    for pred, elem in zip(predictions, elements):
-        # Check if prediction has error (likely missing source coordinates)
-        if 'error' in pred:
-            if elem['element_type'] == 'button':
-                # Rule-based button positioning (no XGBoost model for buttons)
-                pred = rule_based_button_positioning(elem, target_template)
-            else:
-                # Relative positioning fallback
-                pred = relative_positioning_fallback(elem, target_template)
-        else:
-            # XGBoost prediction successful
-            pred['method'] = 'xgboost_primary'
-
-        # Clip to canvas bounds (prevent elements outside template)
-        pred['target_x'] = max(0, min(pred.get('target_x', 0), target_template['width']))
-        pred['target_y'] = max(0, min(pred.get('target_y', 0), target_template['height']))
-
-        # Check aspect ratio extremes (skip if element dimensions are missing)
-        source_w = elem.get('source_width_elem') or 100
-        source_h = elem.get('source_height_elem') or 100
-        aspect_change = (target_template['width'] / target_template['height']) / \
-                       (source_w / source_h)
-        if aspect_change > 10 or aspect_change < 0.1:
-            pred['warning'] = 'extreme_aspect_change'
-
-        enhanced.append(pred)
-
-    return enhanced
-
-
-def rule_based_button_positioning(element, target_template):
-    """
-    Rule-based positioning for button elements.
-
-    Buttons don't have XGBoost model (insufficient training data).
-    Use heuristic based on relative position.
-
-    Args:
-        element: Element data
-        target_template: Target template dimensions
-
-    Returns:
-        Predicted coordinates with metadata
-    """
-    rel_y = element.get('rel_y') or 0.8
-
-    if rel_y > 0.6:  # Bottom CTA button
-        target_x = target_template['width'] * 0.5
-        target_y = target_template['height'] * 0.8
-    else:  # Top/nav button
-        target_x = target_template['width'] * 0.85
-        target_y = target_template['height'] * 0.1
-
-    return {
-        'element_id': element['element_id'],
-        'element_type': 'button',
-        'target_x': target_x,
-        'target_y': target_y,
-        'method': 'rule_based',
-        'note': 'button_positioning_heuristic'
-    }
-
-
-def relative_positioning_fallback(element, target_template):
-    """
-    Fallback for elements without absolute coordinates.
-
-    Uses relative positioning (rel_x/rel_y) to estimate target coordinates.
-
-    Args:
-        element: Element data
-        target_template: Target template dimensions
-
-    Returns:
-        Predicted coordinates with metadata
-    """
-    rel_x = element.get('rel_x') or 0.5
-    rel_y = element.get('rel_y') or 0.5
-
-    return {
-        'element_id': element['element_id'],
-        'element_type': element['element_type'],
-        'target_x': rel_x * target_template['width'],
-        'target_y': rel_y * target_template['height'],
-        'method': 'relative_fallback',
-        'note': 'missing_absolute_coordinates'
-    }
 
 
 # ============================================================================
@@ -272,26 +170,46 @@ def predict_coordinates():
         if not elements:
             return jsonify({'error': 'No elements found in template'}), 404
 
-        # Predict using XGBoost models
+        # DEBUG: Log source elements
+        print(f"\nSource elements for {template_id}:")
+        for elem in elements[:2]:  # Show first 2
+            print(f"  {elem['element_id']}: pos=({elem['source_x']:.1f}, {elem['source_y']:.1f}), " +
+                  f"size={elem['source_width_elem']:.1f}x{elem['source_height_elem']:.1f}")
+
+        # Predict using neural LayoutTransformer model
         predictions = inference_pipeline.predict(
             source_template,
             target_template,
-            elements,
-            log_performance=True
+            elements
         )
 
-        # Apply fallback strategies for missing data
-        enhanced_predictions = apply_fallbacks(predictions, elements, target_template)
+        # DEBUG: Log prediction details
+        print(f"\n{'='*80}")
+        print(f"PREDICTION REQUEST: {template_id}")
+        print(f"Source: {source_template['width']}x{source_template['height']}")
+        print(f"Target: {target_template['width']}x{target_template['height']}")
+        print(f"Elements: {len(elements)}")
+        print(f"Predictions: {len(predictions)}")
+        if predictions:
+            print(f"\nFirst prediction:")
+            pred = predictions[0]
+            print(f"  ID: {pred.get('element_id')}")
+            print(f"  Type: {pred.get('element_type')}")
+            print(f"  Position: ({pred.get('target_x'):.2f}, {pred.get('target_y'):.2f})")
+            print(f"  Size: {pred.get('target_w'):.2f} x {pred.get('target_h'):.2f}")
+            print(f"  Method: {pred.get('method')}")
+        print(f"{'='*80}\n")
 
         return jsonify({
             'source_template': source_template,
             'target_template': target_template,
-            'predictions': enhanced_predictions,
+            'predictions': predictions,
             'source_elements': elements,
             'metadata': {
                 'template_id': template_id,
                 'element_count': len(elements),
-                'prediction_count': len(enhanced_predictions)
+                'prediction_count': len(predictions),
+                'model_type': 'neural_transformer'
             }
         })
 
@@ -337,7 +255,7 @@ if __name__ == '__main__':
     print("=" * 80)
     print(f"Server starting on http://{Config.HOST}:{Config.PORT}")
     print(f"Loaded {len(data_loader.get_all_template_ids())} templates")
-    print(f"XGBoost models: {len(inference_pipeline.models)} element types")
+    print(f"Neural model loaded: LayoutTransformer ({inference_pipeline._count_parameters():,} params)")
     print("=" * 80 + "\n")
 
     app.run(

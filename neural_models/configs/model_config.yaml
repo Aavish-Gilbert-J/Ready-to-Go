@@ -10,7 +10,7 @@ model:
   n_decoder_layers: 4           # Decoder depth (reduced from 6)
   d_ff: 1024                    # Feed-forward hidden dim (reduced from 2048)
   dropout: 0.1                  # Dropout rate
-  max_seq_length: 20            # Max elements per layout (dataset max: 17)
+  max_seq_length: 256           # Max elements per layout (dataset max: 218)
 
 # Embeddings
 embeddings:

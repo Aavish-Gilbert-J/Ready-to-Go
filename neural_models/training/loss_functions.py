@@ -32,7 +32,8 @@ class LayoutAdaptationLoss(nn.Module):
         alpha_overlap: float = 2.0,  # HIGH WEIGHT!
         alpha_boundary: float = 1.5,
         alpha_aspect: float = 0.5,
-        overlap_threshold: float = 0.0  # Any overlap is penalized
+        overlap_threshold: float = 0.0,  # Any overlap is penalized
+        overlap_penalty_type: str = 'exponential'  # 'quadratic' or 'exponential'
     ):
         """
         Initialize loss function.
@@ -44,6 +45,7 @@ class LayoutAdaptationLoss(nn.Module):
             alpha_boundary: Weight for boundary penalty
             alpha_aspect: Weight for aspect ratio penalty
             overlap_threshold: Min IoU to count as overlap
+            overlap_penalty_type: Type of penalty - 'quadratic' (iou^2) or 'exponential' (exp(iou)-1)
         """
         super().__init__()
 
@@ -53,6 +55,7 @@ class LayoutAdaptationLoss(nn.Module):
         self.alpha_boundary = alpha_boundary
         self.alpha_aspect = alpha_aspect
         self.overlap_threshold = overlap_threshold
+        self.overlap_penalty_type = overlap_penalty_type
 
         self.mse_loss = nn.MSELoss(reduction='none')
 
@@ -62,6 +65,7 @@ class LayoutAdaptationLoss(nn.Module):
         logger.info(f"  alpha_overlap: {alpha_overlap} ← HIGH WEIGHT for overlap prevention")
         logger.info(f"  alpha_boundary: {alpha_boundary}")
         logger.info(f"  alpha_aspect: {alpha_aspect}")
+        logger.info(f"  overlap_penalty_type: {overlap_penalty_type}")
 
     def forward(
         self,
@@ -188,8 +192,18 @@ class LayoutAdaptationLoss(nn.Module):
                     iou = self.compute_iou(bboxes[i], bboxes[j])
 
                     if iou > self.overlap_threshold:
-                        # Quadratic penalty for overlaps
-                        total_overlap += iou ** 2
+                        # Apply penalty based on type
+                        if self.overlap_penalty_type == 'exponential':
+                            # Exponential penalty: exp(iou) - 1
+                            # Much more aggressive than quadratic for high overlaps
+                            # iou=0.1 → 0.105, iou=0.5 → 0.649, iou=0.8 → 1.226
+                            penalty = torch.exp(iou) - 1.0
+                        else:  # quadratic (default)
+                            # Quadratic penalty: iou^2
+                            # iou=0.1 → 0.01, iou=0.5 → 0.25, iou=0.8 → 0.64
+                            penalty = iou ** 2
+
+                        total_overlap += penalty
                         total_pairs += 1
 
         # Average over all checked pairs

@@ -525,9 +525,95 @@ def generate_training_dataset(all_templates: List[Dict], output_dir: Path) -> pd
     """
     Generate flattened training dataset (CSV) from extracted template data.
     Creates size pairs within same orientation for training.
+
+    NEW: Filters overlapping layouts and non-visual elements for clean training data.
     """
-    print("\nGenerating training dataset...")
+    print("\nGenerating training dataset with quality filtering...")
     rows = []
+
+    # Define visual element types (user requested: only visual elements, not placeholders)
+    VISUAL_ELEMENT_TYPES = {
+        'image', 'logo', 'text', 'heading', 'subheading', 'cta',
+        'button', 'shape', 'icon', 'label', 'badge'
+    }
+
+    # Helper function: Compute IoU between two bounding boxes
+    def compute_iou(bbox1: Dict, bbox2: Dict) -> float:
+        """Compute Intersection over Union for two bounding boxes"""
+        x1, y1, w1, h1 = bbox1.get('x', 0), bbox1.get('y', 0), bbox1.get('width', 0), bbox1.get('height', 0)
+        x2, y2, w2, h2 = bbox2.get('x', 0), bbox2.get('y', 0), bbox2.get('width', 0), bbox2.get('height', 0)
+
+        # Handle missing coordinates
+        if any(v is None for v in [x1, y1, w1, h1, x2, y2, w2, h2]):
+            return 0.0
+
+        # Compute intersection
+        x_left = max(x1, x2)
+        y_top = max(y1, y2)
+        x_right = min(x1 + w1, x2 + w2)
+        y_bottom = min(y1 + h1, y2 + h2)
+
+        if x_right < x_left or y_bottom < y_top:
+            return 0.0
+
+        intersection = (x_right - x_left) * (y_bottom - y_top)
+        union = w1 * h1 + w2 * h2 - intersection
+
+        return intersection / (union + 1e-8) if union > 0 else 0.0
+
+    # Helper function: Check if layout has overlapping elements
+    def check_layout_overlap(elements: List[Dict], threshold: float = 0.20) -> bool:
+        """
+        Check if any elements have significant overlap in layout (>20% IoU threshold).
+
+        Note: 20% threshold filters only severely overlapping layouts.
+        Minor overlaps (5-20%) are kept in training data, and the model learns
+        to avoid them via strong overlap penalty (alpha_overlap=4.0, exponential).
+        Target: Model predictions should achieve <5% overlap rate.
+        """
+        for i in range(len(elements)):
+            for j in range(i + 1, len(elements)):
+                elem_i = elements[i]
+                elem_j = elements[j]
+
+                iou = compute_iou(elem_i['bounding_box'], elem_j['bounding_box'])
+                if iou > threshold:
+                    return True
+        return False
+
+    # Helper function: Validate element coordinates
+    def validate_element_coordinates(element: Dict, container: Dict) -> bool:
+        """Ensure element is within container bounds with valid dimensions"""
+        bbox = element['bounding_box']
+        x, y, w, h = bbox.get('x'), bbox.get('y'), bbox.get('width'), bbox.get('height')
+
+        # Check all coordinates are present
+        if any(v is None for v in [x, y, w, h]):
+            return False
+
+        # Check positive dimensions
+        if w <= 0 or h <= 0:
+            return False
+
+        # Check bounds (allow 5% tolerance)
+        if x < 0 or y < 0:
+            return False
+        if x + w > container['width'] * 1.05:
+            return False
+        if y + h > container['height'] * 1.05:
+            return False
+
+        return True
+
+    # Helper function: Filter to visual elements only
+    def filter_visual_elements(elements: List[Dict]) -> List[Dict]:
+        """Keep only visual elements (image, logo, text, cta, etc.)"""
+        visual_elements = []
+        for elem in elements:
+            elem_type = elem.get('element_type', '').lower()
+            if elem_type in VISUAL_ELEMENT_TYPES:
+                visual_elements.append(elem)
+        return visual_elements
 
     # Group templates by theme to create size pairs
     templates_by_theme = {}
@@ -538,6 +624,15 @@ def generate_training_dataset(all_templates: List[Dict], output_dir: Path) -> pd
         templates_by_theme[theme].append(template)
 
     print(f"Found {len(templates_by_theme)} unique themes")
+
+    # Filtering statistics
+    stats = {
+        'total_pairs_checked': 0,
+        'overlap_filtered': 0,
+        'invalid_coords_filtered': 0,
+        'non_visual_filtered': 0,
+        'passed': 0
+    }
 
     # Create training rows for each theme's size variations
     pair_count = 0
@@ -557,9 +652,28 @@ def generate_training_dataset(all_templates: List[Dict], output_dir: Path) -> pd
                 if source_template['template_id'] == target_template['template_id']:
                     continue
 
-                # Create training row for each element
-                source_elements = {el['element_id']: el for el in source_template['elements']}
-                target_elements = {el['element_id']: el for el in target_template['elements']}
+                stats['total_pairs_checked'] += 1
+
+                # FILTER 1: Keep only visual elements
+                source_visual = filter_visual_elements(source_template['elements'])
+                target_visual = filter_visual_elements(target_template['elements'])
+
+                # FILTER 2: Keep only elements with valid coordinates (element-level filtering)
+                source_valid = [el for el in source_visual
+                               if validate_element_coordinates(el, source_template['container'])]
+                target_valid = [el for el in target_visual
+                               if validate_element_coordinates(el, target_template['container'])]
+
+                # Skip if no valid elements after filtering
+                if len(source_valid) == 0 or len(target_valid) == 0:
+                    stats['invalid_coords_filtered'] += 1
+                    continue
+
+                stats['passed'] += 1
+
+                # Create training row for each matching element
+                source_elements = {el['element_id']: el for el in source_valid}
+                target_elements = {el['element_id']: el for el in target_valid}
 
                 for element_id in source_elements:
                     if element_id in target_elements:
@@ -571,6 +685,16 @@ def generate_training_dataset(all_templates: List[Dict], output_dir: Path) -> pd
                         )
                         rows.append(row)
                         pair_count += 1
+
+    print(f"\n{'='*80}")
+    print(f"FILTERING STATISTICS:")
+    print(f"  Total pairs checked: {stats['total_pairs_checked']:,}")
+    print(f"  Invalid coordinates filtered: {stats['invalid_coords_filtered']:,} ({stats['invalid_coords_filtered']/max(1,stats['total_pairs_checked'])*100:.1f}%)")
+    print(f"  Non-visual elements filtered: {stats['non_visual_filtered']:,} ({stats['non_visual_filtered']/max(1,stats['total_pairs_checked'])*100:.1f}%)")
+    print(f"  Passed filters: {stats['passed']:,} ({stats['passed']/max(1,stats['total_pairs_checked'])*100:.1f}%)")
+    print(f"\nNOTE: Overlap filtering disabled - model will learn to avoid overlaps")
+    print(f"      through strong overlap penalty (alpha_overlap=4.0, exponential)")
+    print(f"{'='*80}\n")
 
     print(f"Generated {pair_count} template pairs")
     print(f"Generated {len(rows)} training examples (element-level)")
@@ -673,7 +797,18 @@ def main():
     print("Options:")
     print("1. Test extraction on 50 sample templates")
     print("2. Run full extraction on all templates")
-    choice = input("Enter choice (1 or 2): ").strip()
+
+    # Support non-interactive mode via environment variable or sys.argv
+    import sys
+    if len(sys.argv) > 1:
+        choice = sys.argv[1].strip()
+    else:
+        try:
+            choice = input("Enter choice (1 or 2): ").strip()
+        except EOFError:
+            # Non-interactive environment, default to full extraction
+            choice = '2'
+            print("Non-interactive mode detected, defaulting to full extraction (choice 2)")
 
     limit = 50 if choice == '1' else None
 

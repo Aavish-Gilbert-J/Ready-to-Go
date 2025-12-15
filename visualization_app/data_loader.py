@@ -95,37 +95,58 @@ class TemplateDataLoader:
 
     def prepare_elements_for_prediction(self, template_id: str) -> List[Dict[str, Any]]:
         """
-        Extract elements from template in format expected by inference pipeline.
+        Extract elements from template in format expected by neural inference pipeline.
+
+        Only includes elements with complete bounding box data (valid x, y, width, height).
+        Elements with missing or invalid dimensions are filtered out to prevent
+        "ghost boxes" in visualization.
 
         Args:
             template_id: Template identifier
 
         Returns:
-            List of element dictionaries with coordinates and metadata
+            List of element dictionaries with complete coordinates and metadata
         """
         template = self.get_template_by_id(template_id)
         if not template:
             return []
 
         elements = []
+        filtered_count = 0
 
         for elem in template.get('elements', []):
             bbox = elem.get('bounding_box', {})
             rel_pos = elem.get('relative_position', {})
 
-            # Convert to inference pipeline format
+            # SKIP elements without complete bounding box data
+            # This prevents rendering default 50x50 "ghost boxes" in the UI
+            x = bbox.get('x')
+            y = bbox.get('y')
+            width = bbox.get('width')
+            height = bbox.get('height')
+
+            if (x is None or y is None or
+                width is None or height is None or
+                width <= 0 or height <= 0):
+                filtered_count += 1
+                continue  # Skip incomplete elements
+
+            # Convert to inference pipeline format (only valid elements)
             element_dict = {
                 'element_id': elem.get('element_id', 'unknown'),
                 'element_type': elem.get('element_type', 'container'),
-                'source_x': bbox.get('x'),
-                'source_y': bbox.get('y'),
-                'source_width_elem': bbox.get('width'),
-                'source_height_elem': bbox.get('height'),
-                'rel_x': rel_pos.get('x_percent', 0) / 100.0 if rel_pos.get('x_percent') is not None else None,
-                'rel_y': rel_pos.get('y_percent', 0) / 100.0 if rel_pos.get('y_percent') is not None else None,
+                'source_x': x,
+                'source_y': y,
+                'source_width_elem': width,
+                'source_height_elem': height,
+                'rel_x': rel_pos.get('x_percent', 0) / 100.0 if rel_pos.get('x_percent') is not None else 0.5,
+                'rel_y': rel_pos.get('y_percent', 0) / 100.0 if rel_pos.get('y_percent') is not None else 0.5,
             }
 
             elements.append(element_dict)
+
+        if filtered_count > 0:
+            print(f"  Filtered {filtered_count} elements with incomplete bbox data from {template_id}")
 
         return elements
 

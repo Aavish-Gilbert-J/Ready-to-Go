@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Dict
 import sys
+import argparse
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
@@ -396,9 +397,39 @@ class LayoutTrainer:
 
 def main():
     """Main training script."""
-    # Load config
-    config_path = Path(__file__).parent.parent / "configs" / "training_config.yaml"
-    with open(config_path, 'r') as f:
+    # Parse command-line arguments
+    parser = argparse.ArgumentParser(
+        description='Train LayoutTransformer with configurable model and training settings'
+    )
+    parser.add_argument(
+        '--model_config',
+        type=str,
+        default='configs/model_config.yaml',
+        help='Path to model config YAML (relative to neural_models/)'
+    )
+    parser.add_argument(
+        '--training_config',
+        type=str,
+        default='configs/training_config.yaml',
+        help='Path to training config YAML (relative to neural_models/)'
+    )
+    args = parser.parse_args()
+
+    # Resolve config paths
+    base_dir = Path(__file__).parent.parent
+    model_config_path = base_dir / args.model_config
+    training_config_path = base_dir / args.training_config
+
+    # Log which configs are being used
+    logger.info("="*80)
+    logger.info("CONFIGURATION")
+    logger.info("="*80)
+    logger.info(f"Model config: {model_config_path}")
+    logger.info(f"Training config: {training_config_path}")
+    logger.info("="*80 + "\n")
+
+    # Load training config
+    with open(training_config_path, 'r') as f:
         config = yaml.safe_load(f)
 
     # Device
@@ -410,7 +441,6 @@ def main():
         logger.info(f"  VRAM: {torch.cuda.get_device_properties(0).total_memory / 1024**3:.1f} GB")
 
     # Load model config
-    model_config_path = Path(__file__).parent.parent / "configs" / "model_config.yaml"
     with open(model_config_path, 'r') as f:
         full_config = yaml.safe_load(f)
 

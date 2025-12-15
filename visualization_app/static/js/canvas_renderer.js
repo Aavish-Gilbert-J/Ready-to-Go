@@ -62,12 +62,19 @@ class TemplateVisualizer {
         // Draw template dimensions label
         this.drawDimensionsLabel(ctx, sourceWidth, sourceHeight, 'Source');
 
-        // Draw elements
+        // Draw elements (skip incomplete bounding boxes)
         let renderedCount = 0;
+        let skippedCount = 0;
+
         templateData.source_elements.forEach(elem => {
-            // Skip elements without coordinates
+            // STRICT validation - skip if ANY dimension missing or invalid
             if (elem.source_x === null || elem.source_x === undefined ||
-                elem.source_y === null || elem.source_y === undefined) {
+                elem.source_y === null || elem.source_y === undefined ||
+                elem.source_width_elem === null || elem.source_width_elem === undefined ||
+                elem.source_height_elem === null || elem.source_height_elem === undefined ||
+                elem.source_width_elem <= 0 || elem.source_height_elem <= 0) {
+                console.warn(`Skipping element ${elem.element_id}: incomplete dimensions`);
+                skippedCount++;
                 return;
             }
 
@@ -76,8 +83,8 @@ class TemplateVisualizer {
                 ctx,
                 elem.source_x * scale,
                 elem.source_y * scale,
-                (elem.source_width_elem || 50) * scale,
-                (elem.source_height_elem || 50) * scale,
+                elem.source_width_elem * scale,  // NO DEFAULT - guaranteed valid
+                elem.source_height_elem * scale,  // NO DEFAULT - guaranteed valid
                 color,
                 elem.element_id,
                 false  // Not dashed
@@ -85,7 +92,7 @@ class TemplateVisualizer {
             renderedCount++;
         });
 
-        console.log(`Rendered ${renderedCount} source elements`);
+        console.log(`Rendered ${renderedCount}/${templateData.source_elements.length} source elements (${skippedCount} skipped)`);
         return scale;
     }
 
@@ -121,37 +128,39 @@ class TemplateVisualizer {
         // Draw template dimensions label
         this.drawDimensionsLabel(ctx, targetWidth, targetHeight, 'Target');
 
-        // Draw predicted elements
-        let methodCounts = { xgboost_primary: 0, relative_fallback: 0, rule_based: 0 };
+        // Draw predicted elements (neural model provides complete predictions)
+        let renderedCount = 0;
+        let skippedCount = 0;
 
         templateData.predictions.forEach(pred => {
+            // Neural model provides complete predictions with dimensions
+            // Skip if any prediction data is missing or invalid
+            if (pred.target_x === null || pred.target_x === undefined ||
+                pred.target_y === null || pred.target_y === undefined ||
+                pred.target_w === null || pred.target_w === undefined ||
+                pred.target_h === null || pred.target_h === undefined ||
+                pred.target_w <= 0 || pred.target_h <= 0) {
+                console.warn(`Skipping prediction ${pred.element_id}: incomplete data`);
+                skippedCount++;
+                return;
+            }
+
             const color = this.elementColors[pred.element_type] || '#000';
-            const isDashed = pred.method !== 'xgboost_primary';
-
-            // Track method usage
-            methodCounts[pred.method] = (methodCounts[pred.method] || 0) + 1;
-
-            // Find original element for dimensions (use scaled dimensions)
-            const sourceElem = templateData.source_elements.find(e => e.element_id === pred.element_id);
-
-            // Scale element dimensions proportionally
-            const sourceScale = targetWidth / templateData.source_template.width;
-            const width = sourceElem?.source_width_elem ? sourceElem.source_width_elem * sourceScale * scale : 50 * scale;
-            const height = sourceElem?.source_height_elem ? sourceElem.source_height_elem * sourceScale * scale : 50 * scale;
 
             this.drawBoundingBox(
                 ctx,
                 pred.target_x * scale,
                 pred.target_y * scale,
-                width,
-                height,
+                pred.target_w * scale,      // From neural model prediction
+                pred.target_h * scale,      // From neural model prediction
                 color,
                 `${pred.element_id}`,
-                isDashed
+                false  // Neural model doesn't use fallback methods
             );
+            renderedCount++;
         });
 
-        console.log('Prediction methods:', methodCounts);
+        console.log(`Rendered ${renderedCount}/${templateData.predictions.length} target predictions (${skippedCount} skipped)`);
         return scale;
     }
 

@@ -10,8 +10,13 @@ class Config:
 
     # Paths
     BASE_DIR = Path(__file__).parent.parent
-    MODELS_DIR = BASE_DIR / 'xgboost_models'
-    TEMPLATES_JSON = BASE_DIR / 'templates_full.json'
+
+    # Neural model paths
+    NEURAL_MODEL_PATH = BASE_DIR / 'neural_models' / 'training' / 'checkpoints' / 'best_model.pth'
+    MODEL_CONFIG_PATH = BASE_DIR / 'neural_models' / 'configs' / 'model_config.yaml'
+
+    # Template data
+    TEMPLATES_JSON = BASE_DIR / 'data' / 'raw' / 'templates_full.json'
 
     # Canvas settings
     MAX_CANVAS_WIDTH = 800
@@ -39,4 +44,4 @@ class Config:
     # Flask settings
     DEBUG = True
     HOST = '0.0.0.0'
-    PORT = 5000
+    PORT = 5002

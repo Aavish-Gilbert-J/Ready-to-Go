@@ -247,9 +247,13 @@ class LayoutTransformer(nn.Module):
         # Predict sizes (width, height)
         predicted_sizes = self.size_head(decoder_output)  # [B, L, 2]
 
-        # Apply sigmoid to constrain to [0, 1] (normalized coordinates)
+        # Apply sigmoid to positions (constrain to [0, 1] for normalized coordinates)
         predicted_positions = torch.sigmoid(predicted_positions)
-        predicted_sizes = torch.sigmoid(predicted_sizes)
+
+        # Use softplus for sizes (ensures positive values without upper bound)
+        # softplus(x) = log(1 + exp(x)) → positive values, no artificial ceiling
+        # This allows model to predict natural size ratios without sigmoid's [0,1] constraint
+        predicted_sizes = torch.nn.functional.softplus(predicted_sizes)
 
         return predicted_positions, predicted_sizes
 
