@@ -103,3 +103,4 @@ Thumbs.db
 *.swp
 
 training_data.csv
+neural_models\models
