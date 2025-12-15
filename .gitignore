@@ -101,3 +101,5 @@ Thumbs.db
 *.temp
 *.bak
 *.swp
+
+training_data.csv
